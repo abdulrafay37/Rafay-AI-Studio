@@ -52,10 +52,27 @@ export default function useChats() {
 
       const chats = snapshot.docs.map((doc) => ({
         id: doc.id,
+        pinned: false,
         ...doc.data(),
       }));
 
-      setChatList(chats);
+      // Sort: pinned first, then by updatedAt desc
+      const getTime = (t) => {
+        if (!t) return 0;
+        if (typeof t.toDate === "function") return t.toDate().getTime();
+        if (typeof t._seconds === "number") return t._seconds * 1000;
+        return 0;
+      };
+
+      const sortedChats = chats.sort((a, b) => {
+        if (a.pinned !== b.pinned) {
+          return b.pinned - a.pinned;
+        }
+
+        return getTime(b.updatedAt) - getTime(a.updatedAt);
+      });
+
+      setChatList(sortedChats);
 
       console.log(" Chats Loaded");
     } catch (error) {
@@ -301,19 +318,32 @@ const pinChat = async (user, chatId, isPinned) => {
   if (!user || !chatId) return;
 
   try {
+    // Optimistic update so UI responds immediately
+    setChatList((prev) =>
+      prev.map((c) =>
+        c.id === chatId ? { ...c, pinned: !isPinned } : c
+      )
+    );
+
     await setDoc(
       doc(db, "users", user.uid, "chats", chatId),
       {
         pinned: !isPinned,
+        updatedAt: serverTimestamp(),
       },
       { merge: true }
     );
 
+    // Refresh server state to ensure ordering and data consistency
     await loadChats(user);
-
-    console.log(" Pin Updated");
   } catch (error) {
     console.error("Pin Error:", error);
+    // On error, reload chats to rollback optimistic change
+    try {
+      await loadChats(user);
+    } catch (e) {
+      console.error("Failed to reload chats after pin error:", e);
+    }
   }
 };
   // New Chat

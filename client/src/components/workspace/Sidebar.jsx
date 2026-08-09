@@ -1,6 +1,6 @@
+import ChatCard from "./ChatCard";
 import { useState, useEffect, useRef } from "react";
 import { motion } from "framer-motion";
-import { Pencil, Trash2, MoreVertical, Pin } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { useNavigate } from "react-router-dom";
 
@@ -29,6 +29,40 @@ const filteredChats = [...chatList]
     if (a.pinned === b.pinned) return 0;
     return a.pinned ? -1 : 1;
   });
+
+  const groupedChats = {
+    pinned: [],
+    today: [],
+    yesterday: [],
+    week: [],
+    older: [],
+  };
+
+  filteredChats.forEach((chat) => {
+    if (chat.pinned) {
+      groupedChats.pinned.push(chat);
+      return;
+    }
+
+    if (!chat.updatedAt?.seconds) {
+      groupedChats.older.push(chat);
+      return;
+    }
+
+    const chatDate = new Date(chat.updatedAt.seconds * 1000);
+    const now = new Date();
+
+    const diff =
+      (now.setHours(0, 0, 0, 0) -
+        new Date(chatDate).setHours(0, 0, 0, 0)) /
+      (1000 * 60 * 60 * 24);
+
+    if (diff === 0) groupedChats.today.push(chat);
+    else if (diff === 1) groupedChats.yesterday.push(chat);
+    else if (diff <= 7) groupedChats.week.push(chat);
+    else groupedChats.older.push(chat);
+  });
+
   useEffect(() => {
   function handleClickOutside(event) {
     if (
@@ -48,6 +82,38 @@ const filteredChats = [...chatList]
     );
   };
 }, [menuOpen, chatList]);
+
+  const renderSection = (title, chats) => {
+    if (chats.length === 0) return null;
+
+    return (
+      <div key={title} className="mb-4">
+        <h3 className="mb-2 px-2 text-xs font-semibold uppercase tracking-wider text-[#6B4423]/60">
+          {title}
+        </h3>
+
+      {chats.map((chat) => (
+  <ChatCard
+    key={chat.id}
+    chat={chat}
+    currentChatId={currentChatId}
+    loadMessages={loadMessages}
+    user={user}
+    editingChatId={editingChatId}
+    editingTitle={editingTitle}
+    setEditingChatId={setEditingChatId}
+    setEditingTitle={setEditingTitle}
+    renameChat={renameChat}
+    menuOpen={menuOpen}
+    setMenuOpen={setMenuOpen}
+    deleteCurrentChat={deleteCurrentChat}
+    pinChat={pinChat}
+  />
+))}
+      </div>
+    );
+  };
+
   return (
     <motion.aside
       initial={{ opacity: 0, x: -40 }}
@@ -105,107 +171,13 @@ const filteredChats = [...chatList]
 </div>
           ) : (
 
-filteredChats.map((chat) => (
-  <div
-    key={chat.id}
-    className={`group rounded-2xl transition duration-200
-      ${
-        currentChatId === chat.id
-          ? "border border-[#6B4423] bg-[#F7E7CE]"
-          : "border border-transparent bg-[#F4E8D8]"
-      }`}
-  >
-    {editingChatId === chat.id ? (
-      <input
-        autoFocus
-        value={editingTitle}
-        onChange={(e) => setEditingTitle(e.target.value)}
-        onBlur={async () => {
-          await renameChat(user, chat.id, editingTitle);
-          setEditingChatId(null);
-        }}
-        onKeyDown={async (e) => {
-          if (e.key === "Enter") {
-            await renameChat(user, chat.id, editingTitle);
-            setEditingChatId(null);
-          }
-
-          if (e.key === "Escape") {
-            setEditingChatId(null);
-          }
-        }}
-        className="w-full rounded-2xl bg-transparent px-4 py-3 text-sm font-semibold outline-none"
-      />
-    ) : (
-      <div className="relative flex items-center justify-between">
-        <button
-          onClick={() => loadMessages(user, chat.id)}
-          className="flex-1 px-4 py-3 text-left text-sm"
-        >
-          <p className="truncate">
-            {chat.title}
-          </p>
-        </button>
-{menuOpen === chat.id && (
-  <div className="absolute right-0 top-11 z-50 w-40 overflow-hidden rounded-2xl border border-[#E5D4B2] bg-white shadow-xl">
-
-    <button
-      onClick={() => {
-        setEditingChatId(chat.id);
-        setEditingTitle(chat.title);
-        setMenuOpen(null);
-      }}
-      className="flex w-full items-center gap-2 px-4 py-3 text-sm text-[#6B4423] transition hover:bg-[#F7E7CE]"
-    >
-      <Pencil size={15} />
-      Rename
-    </button>
-    
-    <button
-      onClick={async () => {
-        await pinChat(user, chat.id, chat.pinned);
-        setMenuOpen(null);
-      }}
-      className="flex w-full items-center gap-2 px-4 py-3 text-sm text-[#6B4423] transition hover:bg-[#F7E7CE]"
-    >
-      <Pin size={15} />
-      {chat.pinned ? "Unpin Chat" : "Pin Chat"}
-    </button>
-
-    <button
-      onClick={() => {
-        deleteCurrentChat(user, chat.id);
-        setMenuOpen(null);
-      }}
-      className="flex w-full items-center gap-2 px-4 py-3 text-sm text-red-600 transition hover:bg-red-50"
-    >
-      <Trash2 size={15} />
-      Delete
-    </button>
-
-  </div>
-)}
-        <div
-        ref={menuRef}
-        className="relative mr-2 flex-shrink-0">
-
-  <button
-    onClick={() =>
-      setMenuOpen(menuOpen === chat.id ? null : chat.id)
-    }
-    className="rounded-lg p-2 opacity-0 transition group-hover:opacity-100 hover:bg-[#E5D4B2]"
-  >
-    <MoreVertical
-      size={18}
-      className="text-[#6B4423]"
-    />
-  </button>
-
-</div>
-      </div>
-    )}
-  </div>
-))
+            <>
+              {renderSection("📌 Pinned", groupedChats.pinned)}
+              {renderSection("Today", groupedChats.today)}
+              {renderSection("Yesterday", groupedChats.yesterday)}
+              {renderSection("This Week", groupedChats.week)}
+              {renderSection("Older", groupedChats.older)}
+            </>
 
           )}
 

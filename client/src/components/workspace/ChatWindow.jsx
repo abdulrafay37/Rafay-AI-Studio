@@ -38,8 +38,11 @@ function ChatWindow({ messages, isLoading, onSuggestion }) {
       <div className="flex h-full flex-col gap-6 overflow-hidden">
         <div className="flex-1 space-y-4 overflow-y-auto pr-2">
           {messages.map((message) => (
-            <div
-              key={message.id}
+           <motion.div
+  key={message.id}
+  initial={{ opacity: 0, y: 10 }}
+  animate={{ opacity: 1, y: 0 }}
+  transition={{ duration: 0.25 }}
               className={`flex ${message.sender === "user" ? "justify-end" : "justify-start"}`}
             >
               <div
@@ -55,16 +58,35 @@ function ChatWindow({ messages, isLoading, onSuggestion }) {
                   message.text
                 )}
               </div>
-            </div>
+            </motion.div>
           ))}
 
           {isLoading && (
-            <div className="flex justify-start">
-              <div className="max-w-[80%] rounded-[1.75rem] bg-[#F7E7CE] px-5 py-4 text-sm leading-7 text-[#6B4423] shadow-sm">
-                Thinking...
-              </div>
-            </div>
-          )}
+  <motion.div
+    initial={{ opacity: 0, y: 8 }}
+    animate={{ opacity: 1, y: 0 }}
+    className="flex justify-start"
+  >
+    <div className="flex items-center gap-2 rounded-[1.75rem] bg-[#F7E7CE] px-5 py-4 text-sm text-[#6B4423] shadow-sm">
+      <span>Aether AI is thinking</span>
+
+      <span className="flex gap-1">
+        {[0, 1, 2].map((dot) => (
+          <motion.span
+            key={dot}
+            animate={{ y: [0, -4, 0], opacity: [0.4, 1, 0.4] }}
+            transition={{
+              duration: 0.8,
+              repeat: Infinity,
+              delay: dot * 0.15,
+            }}
+            className="h-1.5 w-1.5 rounded-full bg-[#6B4423]"
+          />
+        ))}
+      </span>
+    </div>
+  </motion.div>
+)}
 
           <div ref={bottomRef} />
         </div>
